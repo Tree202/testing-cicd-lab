@@ -1,0 +1,37 @@
+name: PR Quality Gate (商城质量门禁)
+
+# 1. 设置触发条件：向 main 推送或发起/更新 Pull Request 时自动开工
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality-gate:
+    name: 静态扫描 + 单元测试 + 接口测试
+    # 分配一台全新的空白 Ubuntu 云端虚拟电脑
+    runs-on: ubuntu-latest
+
+    steps:
+      # 2. 拷贝代码：把 PR 分支与目标 main 预合并后的最新代码拉进云端机器
+      - name: 拉取代码 (Checkout)
+        uses: actions/checkout@v4
+
+      # 准备运行环境：安装 Python 3.11
+      - name: 准备 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 3. 按「由快到慢」依次执行三道门禁（任何一步退出码非 0 立刻熔断亮红叉）
+      - name: 第 1 关：静态语法与密钥扫描
+        run: python3 static_check.py
+
+      - name: 第 2 关：单元测试与 Mock 校验
+        run: python3 -m unittest -v test_shop.py
+
+      - name: 第 3 关：HTTP 接口自动化测试
+        run: python3 -m unittest -v test_api.py
+
+      # 4. 结果反馈：GitHub Actions 自动收集退出码（全 0 绿勾 / 任一非 0 红叉）回传给 PR
